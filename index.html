@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+
+<script>
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+
+    <meta charset="UTF-8">
+    <title>MyFlix – Libreria Film</title>
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+            background: #000;
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        /* NAVBAR */
+        .navbar {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            padding: 0 40px;
+            background: linear-gradient(to bottom,
+                rgba(0,0,0,0.9),
+                rgba(0,0,0,0.2),
+                transparent
+            );
+            z-index: 50;
+        }
+        .logo {
+            font-size: 26px;
+            font-weight: 800;
+            color: #e50914;
+        }
+
+        /* HOME */
+        main {
+            padding: 90px 20px 110px;
+        }
+
+        /* 5 BOTTONI ORIZZONTALI */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            width: 100%;
+        }
+
+        .dash-card {
+            border: none;
+            border-radius: 18px;
+            padding: 16px;
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 85px;
+            transition: 0.2s;
+            text-decoration: none;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+        }
+        .dash-card:hover { opacity: 0.9; }
+
+        .dash-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dash-icon-img {
+            width: 26px;
+            height: 26px;
+            filter: brightness(0) invert(1); /* icona bianca */
+        }
+
+        .dash-label { font-size: 16px; font-weight: 500; }
+        .dash-count { font-size: 20px; font-weight: 700; }
+
+        /* Colori dashboard */
+        .card-tutti       { background: #00c7be; }
+        .card-raccolta    { background: #ffd60a; color: #000; }
+        .card-spazi       { background: #ff6bce; }
+        .card-statistiche { background: #00c7be; }
+        .card-visto       { background: #00c7be; }
+
+        /* Bottone + */
+        #btnPopup {
+            position: fixed;
+            bottom: 25px; right: 25px;
+            width: 56px; height: 56px;
+            border: none; border-radius: 50%;
+            background: #e50914;
+            color: white; font-size: 32px;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.7);
+            z-index: 60;
+        }
+
+        /* POPUP base (piccolo in basso a destra) */
+        #popup {
+            position: fixed;
+            bottom: 25px; right: 20px;
+            background: #141414;
+            border-radius: 26px;
+            padding: 14px;
+            width: 260px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.9);
+            display: none;
+            box-sizing: border-box;
+            flex-direction: column;
+            z-index: 70;
+        }
+
+        /* POPUP espanso */
+        #popup.expanded {
+            left: 20px;
+            right: 20px;
+            bottom: 25px;
+            top: 120px;
+            width: auto;
+            border-radius: 20px;
+            display: flex;
+        }
+
+        /* X chiusura (solo espanso) */
+        #btnClose {
+            border: none; background: transparent;
+            color: #fff; font-size: 22px;
+            cursor: pointer;
+            display: none;
+            margin-bottom: 5px;
+        }
+
+        /* Titolo interno popup (solo espanso) */
+        #popupTitle {
+            font-size: 16px; font-weight: 600;
+            margin-bottom: 6px;
+            display: none;
+        }
+
+        /* MENU iniziale (popup piccolo) */
+        #menu { margin-top: 4px; }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-radius: 16px;
+            cursor: pointer;
+            margin-bottom: 6px;
+            font-size: 15px;
+            background: #1f1f1f;
+        }
+        .menu-item:hover { background: #2f2f2f; }
+
+        /* RISULTATI nel popup espanso */
+        #resultsContainer {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            margin-top: 4px;
+        }
+
+        #placeholderText {
+            color: #aaa; font-size: 13px;
+        }
+
+        #risultatiMain {
+            margin-top: 8px;
+            flex: 1;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        #risultatiMain::-webkit-scrollbar        { width: 6px; }
+        #risultatiMain::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+
+        /* CARD film stile Netflix (lista risultati) */
+        .film-card {
+            position: relative;
+            flex: 0 0 170px;
+            height: 255px;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #111;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.7);
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .film-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 24px rgba(0,0,0,0.9);
+        }
+
+        .film-poster {
+            width: 100%; height: 100%;
+            object-fit: cover; display: block;
+        }
+
+        .film-overlay {
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            padding: 10px;
+            background: linear-gradient(to top,
+                rgba(0,0,0,0.85),
+                rgba(0,0,0,0.0)
+            );
+        }
+
+        .film-titolo { font-size: 15px; font-weight: 600; }
+        .film-data   { font-size: 12px; color: #d2d2d2; }
+
+        .film-badge {
+            position: absolute; right: 8px; top: 8px;
+            font-size: 18px;
+            text-shadow: 0 0 6px rgba(0,0,0,0.8);
+        }
+
+        /* Area ricerca in basso nel popup espanso */
+        #searchArea {
+            display: none;
+            margin-top: auto;
+            padding-top: 10px;
+            border-top: 1px solid #333;
+        }
+
+        #hint {
+            font-size: 11px; color: #a0a0a0;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+
+        .search-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #termine {
+            flex: 0 0 60%;
+            padding: 7px;
+            background: #1c1c1e;
+            border: 1px solid #3a3a3c;
+            color: #fff; border-radius: 10px;
+        }
+        #termine::placeholder { color: #6e6e73; }
+
+        .btn-cerca {
+            padding: 7px 12px;
+            border-radius: 10px; border: none;
+            background: #e50914; color: white;
+            cursor: pointer;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .nota-api {
+            font-size: 11px;
+            color: #7f7f7f;
+            margin-top: 4px;
+            text-align: center;
+        }
+
+        /* DETTAGLIO FILM */
+        #detailContainer {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto;
+            padding-top: 4px;
+            padding-bottom: 16px;
+        }
+
+        #btnAddFilm {
+            margin-top: 4px;
+            width: 80%;
+            border: none;
+            border-radius: 999px;
+            padding: 10px 0;
+            background: #00c7be;
+            color: #000;
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+
+        #detailPoster {
+            width: 260px;
+            max-width: 70vw;
+            border-radius: 14px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.9);
+            margin-top: 18px;
+        }
+
+        #detailTitle {
+            margin-top: 18px;
+            font-size: 24px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        #detailDirector,
+        #detailGenres {
+            margin-top: 4px;
+            font-size: 15px;
+            text-align: center;
+            color: #d0d0d0;
+        }
+
+        .detail-rating {
+            margin-top: 10px;
+            font-size: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .detail-rating span:first-child {
+            color: #ff375f;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .detail-meta {
+            margin-top: 16px;
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            font-size: 14px;
+        }
+
+        .detail-meta-label {
+            font-size: 12px;
+            color: #a0a0a0;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .detail-meta-value {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .detail-status {
+            margin-top: 12px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: #3a3a3c;
+            font-size: 12px;
+        }
+
+        /* SEZIONI SOTTO ANNO/DURATA */
+        .detail-sections {
+            width: 90%;
+            max-width: 600px;
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .detail-section {
+            background: #1d1d1f;
+            border-radius: 18px;
+            padding: 12px 14px 14px;
+        }
+
+        .detail-section-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .detail-section-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            background: #00c7be;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #000;
+            font-size: 13px;
+        }
+
+        .detail-section-title {
+            color: #00c7be;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .detail-section-body {
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        /* Attori come "pill" */
+        #detailActors {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .actor-pill {
+            background: #2c2c2e;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+<div class="navbar">
+    <div class="logo">MyFlix</div>
+</div>
+
+<!-- HOME: 5 BOTTONI -->
+<main>
+    <div class="dashboard">
+        <a href="tutti.html" class="dash-card card-tutti">
+            <div class="dash-left">
+                <img src="icon_tutti.png" class="dash-icon-img" alt="">
+                <span class="dash-label">Tutti</span>
+            </div>
+            <span class="dash-count" id="countTutti">0</span>
+        </a>
+
+        <a href="raccolta.html" class="dash-card card-raccolta">
+            <div class="dash-left">
+                <img src="icon_raccolta.png" class="dash-icon-img" alt="">
+                <span class="dash-label">Raccolta</span>
+            </div>
+            <span class="dash-count" id="countRaccolta">0</span>
+        </a>
+
+        <a href="spazi.html" class="dash-card card-spazi">
+            <div class="dash-left">
+                <img src="icon_spazi.png" class="dash-icon-img" alt="">
+                <span class="dash-label">Spazi</span>
+            </div>
+            <span class="dash-count" id="countSpazi">0</span>
+        </a>
+
+        <a href="statistiche.html" class="dash-card card-statistiche">
+            <div class="dash-left">
+                <img src="icon_statistiche.png" class="dash-icon-img" alt="">
+                <span class="dash-label">Statistiche</span>
+            </div>
+            <span class="dash-count" id="countStatistiche">0</span>
+        </a>
+
+        <a href="visto.html" class="dash-card card-visto">
+            <div class="dash-left">
+                <img src="icon_visto.png" class="dash-icon-img" alt="">
+                <span class="dash-label">Visto</span>
+            </div>
+            <span class="dash-count" id="countVisto">0</span>
+        </a>
+    </div>
+</main>
+
+<!-- BOTTONE + -->
+<button id="btnPopup" onclick="apriPopup()">+</button>
+
+<!-- POPUP di ricerca / risultati / dettaglio -->
+<div id="popup">
+    <!-- header (solo espanso) -->
+    <button id="btnClose" onclick="resetAll()">✕</button>
+    <div id="popupTitle">Risultati ricerca</div>
+
+    <!-- MENU iniziale (popup piccolo) -->
+    <div id="menu">
+        <div class="menu-item" onclick="scegliModalita('film')">🎬 Cerca Film</div>
+        <div class="menu-item" onclick="scegliModalita('persona')">👥 Cerca per Attore/Regista</div>
+    </div>
+
+    <!-- RISULTATI lista -->
+    <div id="resultsContainer">
+        <p id="placeholderText">
+            Nessun risultato ancora. Inserisci un termine di ricerca.
+        </p>
+        <div id="risultatiMain"></div>
+    </div>
+
+    <!-- DETTAGLIO FILM -->
+    <div id="detailContainer">
+        <button id="btnAddFilm"><span>+</span><span>Aggiungi</span></button>
+
+        <img id="detailPoster" src="" alt="Poster film">
+
+        <div id="detailTitle"></div>
+        <div id="detailDirector"></div>
+        <div id="detailGenres"></div>
+
+        <div class="detail-rating">
+            <span id="detailRatingValue">❤ 0.0</span>
+            <span>IMDb</span>
+        </div>
+
+        <div class="detail-status">Rilasciato</div>
+
+        <div class="detail-meta">
+            <div>
+                <div class="detail-meta-label">Anno</div>
+                <div class="detail-meta-value" id="detailYear"></div>
+            </div>
+            <div>
+                <div class="detail-meta-label">Durata</div>
+                <div class="detail-meta-value" id="detailRuntime"></div>
+            </div>
+        </div>
+
+        <!-- NUOVE TRE SEZIONI -->
+        <div class="detail-sections">
+            <!-- Descrizione -->
+            <div class="detail-section">
+                <div class="detail-section-header">
+                    <div class="detail-section-icon">📝</div>
+                    <div class="detail-section-title">Descrizione</div>
+                </div>
+                <p id="detailPlot" class="detail-section-body"></p>
+            </div>
+
+            <!-- Produttori -->
+            <div class="detail-section">
+                <div class="detail-section-header">
+                    <div class="detail-section-icon">🏢</div>
+                    <div class="detail-section-title">Produttori</div>
+                </div>
+                <p id="detailProduction" class="detail-section-body"></p>
+            </div>
+
+            <!-- Attori -->
+            <div class="detail-section">
+                <div class="detail-section-header">
+                    <div class="detail-section-icon">👤</div>
+                    <div class="detail-section-title">Attori</div>
+                </div>
+                <div id="detailActors" class="detail-section-body"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BARRA DI RICERCA (solo espanso) -->
+    <div id="searchArea">
+        <div id="hint"></div>
+
+        <div class="search-row">
+            <input
+                type="text"
+                id="termine"
+                placeholder="Scrivi qui…"
+                onkeydown="if(event.key==='Enter') cerca()"
+            >
+            <button class="btn-cerca" onclick="cerca()">Cerca</button>
+        </div>
+
+        <div class="nota-api">
+            Nota: con OMDb gratuito la ricerca avviene sempre sul titolo del film.
+        </div>
+    </div>
+</div>
+
+<script>
+    const OMDB_KEY = "8a931450";
+    const OMDB_URL = "https://www.omdbapi.com/";
+    let modalita = null;
+
+    const sezioni = {
+        tutti: [],
+        raccolta: [],
+        spazi: [],
+        visto: []
+    };
+
+    function aggiornaDashboard() {
+        document.getElementById("countTutti").textContent       = sezioni.tutti.length;
+        document.getElementById("countRaccolta").textContent    = sezioni.raccolta.length;
+        document.getElementById("countSpazi").textContent       = sezioni.spazi.length;
+        document.getElementById("countStatistiche").textContent = sezioni.tutti.length;
+        document.getElementById("countVisto").textContent       = sezioni.visto.length;
+    }
+    aggiornaDashboard();
+
+    function apriPopup() {
+        document.getElementById("btnPopup").style.display = "none";
+
+        const popup = document.getElementById("popup");
+        popup.style.display = "flex";
+        popup.classList.remove("expanded");
+
+        document.getElementById("btnClose").style.display = "none";
+        document.getElementById("popupTitle").style.display = "none";
+        document.getElementById("resultsContainer").style.display = "none";
+        document.getElementById("detailContainer").style.display = "none";
+        document.getElementById("searchArea").style.display = "none";
+        document.getElementById("menu").style.display = "block";
+
+        document.getElementById("termine").value = "";
+        document.getElementById("risultatiMain").innerHTML = "";
+        document.getElementById("placeholderText").textContent =
+            "Nessun risultato ancora. Inserisci un termine di ricerca.";
+        modalita = null;
+    }
+
+    function scegliModalita(tipo) {
+        modalita = tipo;
+
+        const popup = document.getElementById("popup");
+        popup.classList.add("expanded");
+
+        document.getElementById("menu").style.display = "none";
+        document.getElementById("btnClose").style.display = "block";
+        document.getElementById("popupTitle").style.display = "block";
+        document.getElementById("resultsContainer").style.display = "flex";
+        document.getElementById("detailContainer").style.display = "none";
+        document.getElementById("searchArea").style.display = "block";
+
+        document.getElementById("hint").textContent =
+            tipo === "film"
+                ? "Cerca per titolo del film:"
+                : "Cerca (OMDb in versione gratuita ricerca sempre sul titolo del film):";
+    }
+
+    function resetAll() {
+        const popup = document.getElementById("popup");
+        popup.style.display = "none";
+        popup.classList.remove("expanded");
+
+        document.getElementById("btnPopup").style.display = "block";
+        document.getElementById("termine").value = "";
+        document.getElementById("risultatiMain").innerHTML = "";
+        document.getElementById("placeholderText").textContent =
+            "Nessun risultato ancora. Inserisci un termine di ricerca.";
+        document.getElementById("detailContainer").style.display = "none";
+        modalita = null;
+    }
+
+    async function cerca() {
+        const query = document.getElementById("termine").value.trim();
+        const results = document.getElementById("risultatiMain");
+        const placeholder = document.getElementById("placeholderText");
+
+        results.innerHTML = "";
+
+        if (!query) {
+            placeholder.textContent = "Scrivi qualcosa da cercare.";
+            return;
+        }
+
+        placeholder.textContent = "Caricamento…";
+
+        try {
+            const response = await fetch(
+                `${OMDB_URL}?apikey=${OMDB_KEY}&s=${encodeURIComponent(query)}&type=movie`
+            );
+            const data = await response.json();
+
+            if (data.Response === "False" || !data.Search) {
+                placeholder.textContent = data.Error || "Nessun risultato trovato.";
+                return;
+            }
+
+            placeholder.textContent = "";
+
+            data.Search.forEach(movie => {
+                const poster = movie.Poster !== "N/A"
+                    ? movie.Poster
+                    : "https://via.placeholder.com/300x450/111/fff?text=N/A";
+
+                const card = document.createElement("div");
+                card.className = "film-card";
+                card.innerHTML = `
+                    <img src="${poster}" class="film-poster">
+                    <div class="film-badge">🎞️</div>
+                    <div class="film-overlay">
+                        <div class="film-titolo">${movie.Title}</div>
+                        <div class="film-data">${movie.Year}</div>
+                    </div>
+                `;
+                card.addEventListener("click", () => mostraDettagli(movie.imdbID));
+
+                results.appendChild(card);
+            });
+        } catch (e) {
+            console.error(e);
+            placeholder.textContent = "Errore durante la ricerca (controlla connessione o API key).";
+        }
+    }
+
+    function formatRuntime(runtimeStr) {
+        if (!runtimeStr || !runtimeStr.includes("min")) return "N/D";
+        const mins = parseInt(runtimeStr, 10);
+        if (isNaN(mins)) return runtimeStr;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (h === 0) return `${m} min`;
+        return `${h} h ${m} min`;
+    }
+
+    async function mostraDettagli(imdbID) {
+        document.getElementById("resultsContainer").style.display = "none";
+        document.getElementById("searchArea").style.display = "none";
+        document.getElementById("detailContainer").style.display = "flex";
+
+        document.getElementById("detailTitle").textContent = "Caricamento…";
+        document.getElementById("detailDirector").textContent = "";
+        document.getElementById("detailGenres").textContent = "";
+        document.getElementById("detailPoster").src = "";
+        document.getElementById("detailRatingValue").textContent = "❤ –";
+        document.getElementById("detailYear").textContent = "";
+        document.getElementById("detailRuntime").textContent = "";
+        document.getElementById("detailPlot").textContent = "";
+        document.getElementById("detailProduction").textContent = "";
+        document.getElementById("detailActors").innerHTML = "";
+
+        try {
+            const response = await fetch(
+                `${OMDB_URL}?apikey=${OMDB_KEY}&i=${encodeURIComponent(imdbID)}&plot=full`
+            );
+            const data = await response.json();
+
+            if (data.Response === "False") {
+                document.getElementById("detailTitle").textContent = "Dettagli non disponibili";
+                return;
+            }
+
+            const poster = data.Poster && data.Poster !== "N/A"
+                ? data.Poster
+                : "https://via.placeholder.com/500x750/111/fff?text=N/A";
+
+            document.getElementById("detailPoster").src = poster;
+            document.getElementById("detailTitle").textContent = data.Title || "";
+            document.getElementById("detailDirector").textContent = data.Director || "";
+            document.getElementById("detailGenres").textContent = data.Genre || "";
+            document.getElementById("detailRatingValue").textContent =
+                data.imdbRating && data.imdbRating !== "N/A"
+                    ? `❤ ${data.imdbRating}`
+                    : "❤ –";
+            document.getElementById("detailYear").textContent = data.Year || "";
+            document.getElementById("detailRuntime").textContent = formatRuntime(data.Runtime);
+
+            // Descrizione (Plot)
+            document.getElementById("detailPlot").textContent =
+                data.Plot && data.Plot !== "N/A"
+                    ? data.Plot
+                    : "Descrizione non disponibile.";
+
+            // Produttori (Production)
+            document.getElementById("detailProduction").textContent =
+                data.Production && data.Production !== "N/A"
+                    ? data.Production
+                    : "Produttori non disponibili.";
+
+            // Attori (Actors)
+            const actorsContainer = document.getElementById("detailActors");
+            if (data.Actors && data.Actors !== "N/A") {
+                data.Actors.split(",").forEach(name => {
+                    const pill = document.createElement("span");
+                    pill.className = "actor-pill";
+                    pill.textContent = name.trim();
+                    actorsContainer.appendChild(pill);
+                });
+            } else {
+                actorsContainer.textContent = "Attori non disponibili.";
+            }
+
+        } catch (e) {
+            console.error(e);
+            document.getElementById("detailTitle").textContent = "Errore nel caricamento dettagli";
+        }
+    }
+</script>
+
+</body>
+</html>
